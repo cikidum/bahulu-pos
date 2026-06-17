@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bahulu Asli Yong — POS Jualan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<!-- jsPDF -->
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<!-- SheetJS -->
+<script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+<!-- Lucide Icons -->
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<!-- Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+<!-- WATERMARK BACKGROUND -->
+<div class="bg-watermark">
+  <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="watermark-svg">
+    <text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" font-size="16" fill="currentColor" font-family="Playfair Display, serif" font-weight="700" letter-spacing="2">BAHULU</text>
+    <text x="50%" y="65%" text-anchor="middle" dominant-baseline="middle" font-size="10" fill="currentColor" font-family="Playfair Display, serif">ASLI YONG</text>
+    <!-- Bahulu shape decoration -->
+    <ellipse cx="100" cy="30" rx="30" ry="15" fill="none" stroke="currentColor" stroke-width="1"/>
+    <ellipse cx="100" cy="170" rx="30" ry="15" fill="none" stroke="currentColor" stroke-width="1"/>
+  </svg>
+</div>
+
+<!-- SIDEBAR -->
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="brand-logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="20" cy="20" rx="16" ry="10" fill="url(#logoGrad)" opacity="0.9"/>
+          <ellipse cx="20" cy="17" rx="12" ry="7" fill="url(#logoGrad2)"/>
+          <defs>
+            <linearGradient id="logoGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#D4AF37"/>
+              <stop offset="100%" stop-color="#A0792A"/>
+            </linearGradient>
+            <linearGradient id="logoGrad2" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#F0D060"/>
+              <stop offset="100%" stop-color="#D4AF37"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name">Bahulu Asli</span>
+        <span class="brand-sub">Yong</span>
+      </div>
+    </div>
+    <button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()">
+      <i data-lucide="panel-left-close"></i>
+    </button>
+  </div>
+
+  <div class="sidebar-status">
+    <div class="status-indicator" id="connectionStatus">
+      <span class="status-dot online"></span>
+      <span class="status-text">Offline Mode</span>
+    </div>
+  </div>
+
+  <ul class="nav-menu">
+    <li class="nav-item active" data-page="dashboard" onclick="navigateTo('dashboard')">
+      <i data-lucide="layout-dashboard"></i>
+      <span>Dashboard</span>
+    </li>
+    <li class="nav-item" data-page="pos" onclick="navigateTo('pos')">
+      <i data-lucide="shopping-cart"></i>
+      <span>POS Jualan</span>
+      <span class="nav-badge" id="cartBadge" style="display:none">0</span>
+    </li>
+    <li class="nav-item" data-page="employees" onclick="navigateTo('employees')">
+      <i data-lucide="user-check"></i>
+      <span>Pekerja</span>
+    </li>
+    <li class="nav-item" data-page="products" onclick="navigateTo('products')">
+      <i data-lucide="package"></i>
+      <span>Produk</span>
+    </li>
+    <li class="nav-item" data-page="reports" onclick="navigateTo('reports')">
+      <i data-lucide="bar-chart-3"></i>
+      <span>Laporan</span>
+    </li>
+    <li class="nav-item" data-page="settings" onclick="navigateTo('settings')">
+      <i data-lucide="settings"></i>
+      <span>Settings</span>
+    </li>
+  </ul>
+
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <div class="user-avatar">M</div>
+      <div class="user-info">
+        <span class="user-name" id="currentUserName">Pengguna</span>
+        <span class="user-role" id="currentUserRole">—</span>
+      </div>
+      <button class="btn-ghost btn-xs" onclick="logoutUser()" title="Tukar Pengguna" style="margin-left:auto;padding:0.3rem 0.5rem">
+        <i data-lucide="log-out"></i>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- MAIN CONTENT -->
+<div class="main-wrapper" id="mainWrapper">
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="mobile-menu-btn" onclick="toggleSidebar()">
+        <i data-lucide="menu"></i>
+      </button>
+      <div class="page-title-area">
+        <h1 class="page-title" id="pageTitle">Dashboard</h1>
+        <span class="page-date" id="pageDate"></span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-time" id="topbarTime"></div>
+      <button class="btn-gold btn-sm" onclick="quickSale()">
+        <i data-lucide="plus"></i> Jualan Baru
+      </button>
+    </div>
+  </header>
+
+  <!-- PAGE CONTENTS -->
+
+  <!-- ========== DASHBOARD PAGE ========== -->
+  <div class="page active" id="page-dashboard">
+
+    <!-- KPI Cards Row 1 -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-icon gold"><i data-lucide="trending-up"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Jualan Hari Ini</span>
+          <span class="kpi-value" id="kpiToday">RM 0.00</span>
+          <span class="kpi-change positive" id="kpiTodayChange">+0%</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon brown"><i data-lucide="calendar"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Jualan Minggu Ini</span>
+          <span class="kpi-value" id="kpiWeek">RM 0.00</span>
+          <span class="kpi-change" id="kpiWeekChange">+0%</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon cream"><i data-lucide="calendar-days"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Jualan Bulan Ini</span>
+          <span class="kpi-value" id="kpiMonth">RM 0.00</span>
+          <span class="kpi-change" id="kpiMonthChange">+0%</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon gold"><i data-lucide="receipt"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Jumlah Transaksi</span>
+          <span class="kpi-value" id="kpiTransactions">0</span>
+          <span class="kpi-change" id="kpiTransChange">Hari ini</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon brown"><i data-lucide="shopping-bag"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Purata Nilai Order</span>
+          <span class="kpi-value" id="kpiAvgOrder">RM 0.00</span>
+          <span class="kpi-change" id="kpiAvgChange">Per transaksi</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon cream"><i data-lucide="dollar-sign"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Untung Kasar (Bulan)</span>
+          <span class="kpi-value" id="kpiProfit">RM 0.00</span>
+          <span class="kpi-change positive" id="kpiProfitChange">+0%</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon gold"><i data-lucide="percent"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Margin Kasar</span>
+          <span class="kpi-value" id="kpiMargin">0%</span>
+          <span class="kpi-change" id="kpiMarginLabel">Keseluruhan</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon brown"><i data-lucide="package"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Bekas Terjual Hari Ini</span>
+          <span class="kpi-value" id="kpiBekas">0</span>
+          <span class="kpi-change">Bekas / unit</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon gold"><i data-lucide="star"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Produk Terlaris</span>
+          <span class="kpi-value small" id="kpiBestProduct">—</span>
+          <span class="kpi-change" id="kpiBestQty">0 unit</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon cream"><i data-lucide="user-check"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Pekerja Terbaik Hari Ini</span>
+          <span class="kpi-value small" id="kpiBestEmp">—</span>
+          <span class="kpi-change" id="kpiBestEmpSales">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal vs Jualan Hari Ini -->
+    <div class="kpi-grid" style="grid-template-columns:1fr">
+      <div class="kpi-card" style="padding:1rem 1.25rem">
+        <div class="kpi-icon gold" style="align-self:flex-start;margin-top:2px"><i data-lucide="scale"></i></div>
+        <div class="kpi-info" style="flex:1">
+          <span class="kpi-label" style="margin-bottom:0.5rem">Modal vs Jualan Hari Ini</span>
+          <div id="kpiModalJualan" style="width:100%"></div>
+        </div>
+        <button class="btn-ghost btn-sm" onclick="showModalHarian()" style="align-self:flex-start;white-space:nowrap">
+          <i data-lucide="edit-3"></i> Rekod Modal
+        </button>
+      </div>
+    </div>
+
+    <!-- Alerts -->
+    <div class="section-header" style="margin-top:0.25rem">
+      <h2 class="section-title">🔔 Amaran & Notis</h2>
+    </div>
+    <div id="dashboardAlerts" style="display:flex;flex-direction:column;gap:0.5rem;margin-bottom:1rem"></div>
+
+    <!-- Charts Grid -->
+    <div class="section-header" style="margin-top:0.25rem">
+      <h2 class="section-title">Graf & Analitik</h2>
+    </div>
+    <div class="dashboard-charts-grid">
+      <div class="chart-card chart-span-2">
+        <div class="chart-header">
+          <h3>Jualan Harian — 30 Hari</h3>
+          <div class="chart-tabs">
+            <button class="chart-tab active" onclick="switchSalesChart('daily',this)">Harian</button>
+            <button class="chart-tab" onclick="switchSalesChart('weekly',this)">Mingguan</button>
+            <button class="chart-tab" onclick="switchSalesChart('monthly',this)">Bulanan</button>
+          </div>
+        </div>
+        <div class="chart-body tall"><canvas id="salesChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><h3>Produk Terlaris</h3></div>
+        <div class="chart-body"><canvas id="productChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><h3>Kaedah Pembayaran</h3></div>
+        <div class="chart-body"><canvas id="paymentChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><h3>Trend Margin</h3></div>
+        <div class="chart-body"><canvas id="marginChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><h3>Jualan Pekerja — Minggu Ini</h3></div>
+        <div class="chart-body"><canvas id="empBarChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Recent Transactions -->
+    <div class="section-header" style="margin-top:1rem">
+      <h2 class="section-title">Transaksi Terkini</h2>
+      <button class="btn-ghost btn-sm" onclick="navigateTo('reports')">Lihat Semua →</button>
+    </div>
+    <div class="inventory-table-wrap">
+      <table class="data-table">
+        <thead><tr><th>No Resit</th><th>Tarikh & Masa</th><th>Pekerja</th><th>Jumlah</th><th>Kaedah</th></tr></thead>
+        <tbody id="recentTransactions"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ========== POS PAGE ========== -->
+  <div class="page" id="page-pos">
+    <div class="pos-layout">
+      <!-- Products Panel -->
+      <div class="pos-products">
+        <div class="pos-search-bar">
+          <i data-lucide="search"></i>
+          <input type="text" id="productSearch" placeholder="Cari produk..." oninput="filterProducts()">
+          <select id="posEmployee" onchange="setActiveEmployee(this.value)">
+            <option value="">Pilih Pekerja</option>
+          </select>
+        </div>
+        <div class="product-grid" id="productGrid"></div>
+      </div>
+
+      <!-- Cart Panel -->
+      <div class="pos-cart">
+        <div class="cart-header">
+          <h3><i data-lucide="shopping-cart"></i> Cart</h3>
+          <button class="btn-ghost btn-sm" onclick="clearCart()">Kosongkan</button>
+        </div>
+        <div class="cart-items" id="cartItems">
+          <div class="cart-empty">
+            <i data-lucide="shopping-cart"></i>
+            <p>Cart kosong</p>
+            <span>Pilih produk untuk memulakan jualan</span>
+          </div>
+        </div>
+        <div class="cart-summary">
+          <div class="summary-row">
+            <span>Subtotal</span>
+            <span id="cartSubtotal">RM 0.00</span>
+          </div>
+          <div class="summary-row" id="taxRow" style="display:none">
+            <span>SST (6%)</span>
+            <span id="cartTax">RM 0.00</span>
+          </div>
+          <div class="summary-row discount-row">
+            <span>Diskaun</span>
+            <div class="discount-input">
+              <select id="discountMode" onchange="updateCart()" style="border:none;background:transparent;font-size:0.85rem;color:var(--gold-dark);font-weight:600;cursor:pointer;padding:0 2px;">
+                <option value="pct">%</option>
+                <option value="rm">RM</option>
+              </select>
+              <input type="number" id="discountInput" placeholder="0" min="0" oninput="updateCart()">
+            </div>
+          </div>
+          <div class="summary-row" id="cartDiscountRow" style="display:none;color:var(--danger)">
+            <span>Potongan</span>
+            <span id="cartDiscountAmt">-RM 0.00</span>
+          </div>
+          <div class="summary-row total-row">
+            <span>JUMLAH</span>
+            <span id="cartTotal">RM 0.00</span>
+          </div>
+        </div>
+        <div class="payment-methods">
+          <p class="payment-label">Kaedah Pembayaran</p>
+          <div class="payment-grid">
+            <button class="payment-btn active" data-method="cash" onclick="selectPayment('cash',this)">
+              <i data-lucide="banknote"></i> Tunai
+            </button>
+            <button class="payment-btn" data-method="duitnow" onclick="selectPayment('duitnow',this)">
+              <i data-lucide="qr-code"></i> DuitNow
+            </button>
+            <button class="payment-btn" data-method="tng" onclick="selectPayment('tng',this)">
+              <i data-lucide="wallet"></i> TNG
+            </button>
+            <button class="payment-btn" data-method="card" onclick="selectPayment('card',this)">
+              <i data-lucide="credit-card"></i> Kad Debit
+            </button>
+          </div>
+        </div>
+        <div class="cash-input-area" id="cashInputArea">
+          <label>Tunai Diterima (RM)</label>
+          <input type="number" id="cashReceived" placeholder="0.00" step="0.50" oninput="calcChange()">
+          <div class="change-display">
+            <span>Baki:</span>
+            <span id="changeAmount" class="change-amount">RM 0.00</span>
+          </div>
+        </div>
+        <button class="btn-checkout" onclick="processCheckout()" id="checkoutBtn">
+          <i data-lucide="check-circle"></i>
+          Proses Pembayaran
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== EMPLOYEES PAGE ========== -->
+  <div class="page" id="page-employees">
+    <div class="page-actions">
+      <button class="btn-gold" onclick="showAddEmployeeModal()"><i data-lucide="user-plus"></i> Tambah Pekerja</button>
+    </div>
+    <div class="section-header">
+      <h2 class="section-title">Leaderboard Pekerja</h2>
+      <div class="chart-tabs">
+        <button class="chart-tab active" onclick="switchLeaderboard('daily',this)">Harian</button>
+        <button class="chart-tab" onclick="switchLeaderboard('weekly',this)">Mingguan</button>
+        <button class="chart-tab" onclick="switchLeaderboard('monthly',this)">Bulanan</button>
+      </div>
+    </div>
+    <div class="leaderboard" id="employeeLeaderboard"></div>
+    <div class="section-header" style="margin-top:2rem">
+      <h2 class="section-title">Semua Pekerja</h2>
+    </div>
+    <div class="inventory-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Nama</th>
+            <th>Jawatan</th>
+            <th>Transaksi</th>
+            <th>Jualan (RM)</th>
+            <th>Avg Order</th>
+            <th>Tindakan</th>
+          </tr>
+        </thead>
+        <tbody id="employeeBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="page" id="page-reports">
+    <!-- Date navigation bar -->
+    <div class="page-actions" style="flex-wrap:wrap;gap:0.5rem">
+      <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
+        <button class="date-shortcut btn-ghost btn-sm" data-range="today" onclick="setReportRange('today')">Hari Ini</button>
+        <button class="date-shortcut btn-ghost btn-sm" data-range="yesterday" onclick="setReportRange('yesterday')">Semalam</button>
+        <button class="date-shortcut btn-ghost btn-sm" data-range="thisweek" onclick="setReportRange('thisweek')">Minggu Ini</button>
+        <button class="date-shortcut btn-ghost btn-sm active" data-range="thismonth" onclick="setReportRange('thismonth')">Bulan Ini</button>
+        <button class="date-shortcut btn-ghost btn-sm" data-range="lastmonth" onclick="setReportRange('lastmonth')">Bulan Lepas</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:0.35rem">
+        <button class="btn-ghost btn-sm" onclick="shiftReportDate(-1)" title="Tempoh sebelum"><i data-lucide="chevron-left"></i></button>
+        <div class="date-range">
+          <input type="date" id="reportFrom" onchange="loadReports()">
+          <span>—</span>
+          <input type="date" id="reportTo" onchange="loadReports()">
+        </div>
+        <button class="btn-ghost btn-sm" onclick="shiftReportDate(1)" title="Tempoh seterusnya"><i data-lucide="chevron-right"></i></button>
+        <button class="btn-ghost btn-sm" onclick="renderReports()" title="Muat semula"><i data-lucide="refresh-cw"></i></button>
+      </div>
+      <div style="display:flex;gap:0.35rem;flex-wrap:wrap">
+        <button class="btn-gold btn-sm" onclick="showModalHarian()"><i data-lucide="wallet"></i> Modal</button>
+        <button class="btn-gold btn-sm" onclick="exportPDF()"><i data-lucide="file-text"></i> PDF</button>
+        <button class="btn-ghost btn-sm" onclick="exportExcel()"><i data-lucide="table"></i> Excel</button>
+        <button class="btn-ghost btn-sm" onclick="exportCSV()"><i data-lucide="download"></i> CSV</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-icon gold"><i data-lucide="dollar-sign"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Jumlah Jualan</span>
+          <span class="kpi-value" id="rptTotal">RM 0.00</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon brown"><i data-lucide="receipt"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Jumlah Transaksi</span>
+          <span class="kpi-value" id="rptTrans">0</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon cream"><i data-lucide="trending-up"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Untung Kasar</span>
+          <span class="kpi-value" id="rptProfit">RM 0.00</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon cream"><i data-lucide="percent"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Margin Purata</span>
+          <span class="kpi-value" id="rptMargin">0%</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon brown"><i data-lucide="package"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Jumlah Modal</span>
+          <span class="kpi-value" id="rptModal">RM 0.00</span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon gold"><i data-lucide="scale"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-label" id="rptNetLabel">Untung Bersih</span>
+          <span class="kpi-value" id="rptNet">RM 0.00</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Payment breakdown -->
+    <div class="report-payment-grid">
+      <div class="payment-report-card">
+        <i data-lucide="banknote"></i>
+        <div><span class="label">Tunai</span><span class="value" id="rptCash">RM 0.00</span></div>
+      </div>
+      <div class="payment-report-card">
+        <i data-lucide="qr-code"></i>
+        <div><span class="label">DuitNow QR</span><span class="value" id="rptQR">RM 0.00</span></div>
+      </div>
+      <div class="payment-report-card">
+        <i data-lucide="wallet"></i>
+        <div><span class="label">TNG eWallet</span><span class="value" id="rptTNG">RM 0.00</span></div>
+      </div>
+      <div class="payment-report-card">
+        <i data-lucide="credit-card"></i>
+        <div><span class="label">Kad Debit</span><span class="value" id="rptCard">RM 0.00</span></div>
+      </div>
+    </div>
+
+    <!-- Daily Breakdown Table -->
+    <div id="dailyBreakdownSection">
+      <div class="section-header" style="margin-top:1.5rem">
+        <h2 class="section-title">📅 Ringkasan Harian</h2>
+      </div>
+      <div class="inventory-table-wrap">
+        <table class="data-table" id="dailyBreakdownTable">
+          <thead><tr>
+            <th>Tarikh</th><th>Transaksi</th><th>Jualan</th><th>Modal</th><th>Untung/Rugi</th>
+          </tr></thead>
+          <tbody id="dailyBreakdownBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Transaction Detail -->
+    <div class="section-header" style="margin-top:1.5rem">
+      <h2 class="section-title">Rekod Transaksi</h2>
+    </div>
+    <div class="inventory-table-wrap">
+      <table class="data-table" id="transactionTable">
+        <thead>
+          <tr>
+            <th>No Resit</th><th>Tarikh</th><th>Pekerja</th><th>Item</th><th>Jumlah</th><th>Pembayaran</th><th>Tindakan</th>
+          </tr>
+        </thead>
+        <tbody id="transactionBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ========== PRODUCTS PAGE ========== -->
+  <div class="page" id="page-products">
+    <div class="section-header" style="margin-bottom:1rem">
+      <h2 class="section-title">📦 Senarai Produk</h2>
+      <button class="btn-gold" onclick="showAddProductModal()">
+        <i data-lucide="plus"></i> Tambah Produk
+      </button>
+    </div>
+    <div style="margin-bottom:1rem">
+      <div class="pos-search-bar" style="max-width:400px">
+        <i data-lucide="search"></i>
+        <input type="text" id="productMgrSearch" placeholder="Cari produk atau kategori..." oninput="filterProductManager()">
+      </div>
+    </div>
+    <div class="prod-mgr-grid" id="productManagerGrid"></div>
+  </div>
+
+  <!-- ========== SETTINGS PAGE ========== -->
+  <div class="page" id="page-settings">
+    <div class="settings-layout">
+      <div class="settings-nav">
+        <button class="settings-tab active" onclick="showSettingsTab('general',this)">Umum</button>
+        <button class="settings-tab" onclick="showSettingsTab('tax',this)">Cukai & Wang</button>
+        <button class="settings-tab" onclick="showSettingsTab('users',this)">Pengguna</button>
+        <button class="settings-tab" onclick="showSettingsTab('cloud',this)">Cloud Sync</button>
+        <button class="settings-tab" onclick="showSettingsTab('backup',this)">Backup & Data</button>
+      </div>
+      <div class="settings-content">
+        <!-- General Settings -->
+        <div class="settings-panel active" id="settings-general">
+          <h3>Maklumat Kedai</h3>
+          <div class="form-group">
+            <label>Nama Kedai</label>
+            <input type="text" id="settingStoreName" value="Bahulu Asli Yong">
+          </div>
+          <div class="form-group">
+            <label>Alamat</label>
+            <textarea id="settingAddress" rows="3"></textarea>
+          </div>
+          <div class="form-group">
+            <label>No Telefon</label>
+            <input type="text" id="settingPhone">
+          </div>
+          <div class="form-group">
+            <label>Tema Warna</label>
+            <div class="color-themes">
+              <div class="color-swatch active" style="background:#D4AF37" onclick="setTheme('gold')"></div>
+              <div class="color-swatch" style="background:#4B2E2B" onclick="setTheme('brown')"></div>
+              <div class="color-swatch" style="background:#2E5B8B" onclick="setTheme('blue')"></div>
+              <div class="color-swatch" style="background:#2E8B57" onclick="setTheme('green')"></div>
+            </div>
+          </div>
+          <button class="btn-gold" onclick="saveSettings()"><i data-lucide="save"></i> Simpan</button>
+        </div>
+
+        <!-- Tax Settings -->
+        <div class="settings-panel" id="settings-tax">
+          <h3>Tetapan Cukai & Mata Wang</h3>
+          <div class="form-group">
+            <label>Mata Wang</label>
+            <select id="settingCurrency">
+              <option value="RM">Ringgit Malaysia (RM)</option>
+              <option value="SGD">Singapore Dollar (SGD)</option>
+            </select>
+          </div>
+          <div class="form-group toggle-group">
+            <label>Aktifkan SST (6%)</label>
+            <label class="toggle">
+              <input type="checkbox" id="settingTax" onchange="toggleTax()">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="form-group">
+            <label>Kadar SST (%)</label>
+            <input type="number" id="settingTaxRate" value="6" min="0" max="20">
+          </div>
+          <button class="btn-gold" onclick="saveSettings()"><i data-lucide="save"></i> Simpan</button>
+        </div>
+
+        <!-- Users Settings -->
+        <div class="settings-panel" id="settings-users">
+          <h3>Pengurusan Pengguna</h3>
+          <p class="settings-hint">Sistem mempunyai dua peranan: <strong>Manager</strong> (POS, Pekerja, Laporan) dan <strong>Cashier</strong> (POS sahaja).</p>
+          <div class="form-group">
+            <label>Password Manager</label>
+            <input type="password" id="settingManagerPassword" placeholder="Kosong = tanpa password">
+          </div>
+          <div class="form-group">
+            <label>Password Cashier</label>
+            <input type="password" id="settingCashierPassword" placeholder="Kosong = tanpa password">
+          </div>
+          <!-- Hidden legacy fields for backward compat -->
+          <input type="hidden" id="settingPin">
+          <input type="hidden" id="settingCashierPin">
+          <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:0.5rem">
+            <button class="btn-gold" onclick="saveSettings()"><i data-lucide="save"></i> Simpan Password</button>
+            <button class="btn-ghost" onclick="logoutUser()"><i data-lucide="log-out"></i> Tukar Pengguna</button>
+          </div>
+        </div>
+
+        <!-- Cloud Settings -->
+        <div class="settings-panel" id="settings-cloud">
+          <h3>Supabase Cloud Database</h3>
+          <p class="settings-hint">Daftar percuma di <a href="https://supabase.com" target="_blank">supabase.com</a>, buat project, jalankan <code>supabase-schema.sql</code>, kemudian isi butiran di bawah.</p>
+          <div class="form-group toggle-group">
+            <label>Aktifkan Cloud Sync</label>
+            <label class="toggle">
+              <input type="checkbox" id="cloudToggle" onchange="toggleCloudSync()">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div id="cloudConfig" style="display:none">
+            <div class="form-group">
+              <label>Supabase Project URL</label>
+              <input type="url" id="supabaseUrl" placeholder="https://xxxxx.supabase.co">
+            </div>
+            <div class="form-group">
+              <label>Supabase Anon Key</label>
+              <input type="password" id="supabaseKey" placeholder="eyJhbGciOiJIUzI1NiIs...">
+            </div>
+            <div class="form-group">
+              <label>Store ID</label>
+              <input type="text" id="supabaseStoreId" placeholder="bahulu-asli-yong" value="bahulu-asli-yong">
+            </div>
+            <div class="backup-actions">
+              <button class="btn-gold" onclick="connectSupabase()"><i data-lucide="cloud"></i> Sambung & Sync</button>
+              <button class="btn-ghost" onclick="manualSync()"><i data-lucide="refresh-cw"></i> Sync Sekarang</button>
+            </div>
+            <p class="settings-hint">Sync terakhir: <span id="lastSyncTime">Belum disegerakkan</span></p>
+          </div>
+        </div>
+
+        <!-- Backup Settings -->
+        <div class="settings-panel" id="settings-backup">
+          <h3>Backup & Data</h3>
+          <div class="form-group toggle-group">
+            <label>Guna Data Demo (untuk ujian)</label>
+            <label class="toggle">
+              <input type="checkbox" id="demoDataToggle" onchange="toggleDemoData()">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <p class="settings-hint">Matikan untuk mula dengan data kosong (sesuai untuk production).</p>
+          <div class="backup-actions">
+            <button class="btn-gold" onclick="exportAllData()"><i data-lucide="download"></i> Export Semua Data (JSON)</button>
+            <button class="btn-ghost" onclick="importData()"><i data-lucide="upload"></i> Import Data</button>
+            <button class="btn-danger" onclick="resetData()"><i data-lucide="trash-2"></i> Reset Semua Data</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end main-wrapper -->
+
+<!-- ========== MODALS ========== -->
+
+<!-- Receipt Modal -->
+<div class="modal-overlay" id="receiptModal" style="display:none">
+  <div class="modal modal-receipt">
+    <div class="receipt">
+      <div class="receipt-header">
+        <div class="receipt-logo">
+          <svg viewBox="0 0 60 40" fill="none" xmlns="http://www.w3.org/2000/svg" width="60">
+            <ellipse cx="30" cy="20" rx="24" ry="14" fill="#D4AF37" opacity="0.8"/>
+            <ellipse cx="30" cy="16" rx="18" ry="10" fill="#F0D060"/>
+          </svg>
+        </div>
+        <h2 id="receiptStoreName">Bahulu Asli Yong</h2>
+        <p id="receiptAddress"></p>
+        <p id="receiptPhone"></p>
+        <div class="receipt-divider">———————————————</div>
+        <p class="receipt-number" id="receiptNumber"></p>
+        <p class="receipt-date" id="receiptDate"></p>
+        <p class="receipt-cashier" id="receiptCashier"></p>
+        <div class="receipt-divider">———————————————</div>
+      </div>
+      <div class="receipt-items" id="receiptItems"></div>
+      <div class="receipt-divider">———————————————</div>
+      <div class="receipt-totals" id="receiptTotals"></div>
+      <div class="receipt-divider">———————————————</div>
+      <div class="receipt-payment" id="receiptPayment"></div>
+      <div class="receipt-footer">
+        <p>Terima kasih kerana membeli!</p>
+        <p>Sila lawati kami lagi 😊</p>
+        <div class="receipt-qr-placeholder">
+          <div style="font-size:10px;color:#999">BAY POS v1.0</div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-gold" onclick="printReceipt()"><i data-lucide="printer"></i> Print</button>
+      <button class="btn-ghost" onclick="downloadReceiptPDF()"><i data-lucide="download"></i> PDF</button>
+      <button class="btn-ghost" onclick="closeModal('receiptModal'); clearCart()"><i data-lucide="check"></i> Selesai</button>
+    </div>
+  </div>
+</div>
+
+<!-- Product Modal -->
+<div class="modal-overlay" id="productModal" style="display:none">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-header">
+      <h3 id="prodModalTitle">Tambah Produk Baru</h3>
+      <button class="modal-close" onclick="closeModal('productModal')">×</button>
+    </div>
+    <div class="modal-body" style="max-height:70vh;overflow-y:auto">
+      <input type="hidden" id="prodEditId">
+      <input type="hidden" id="prodImageData">
+
+      <!-- Image Upload -->
+      <div class="form-group">
+        <label>Gambar Produk <span style="color:var(--text-muted);font-size:0.8rem">(pilihan, max 2MB)</span></label>
+        <div class="prod-img-upload-area" onclick="document.getElementById('prodImageInput').click()">
+          <img id="prodImagePreview" src="" alt="" style="display:none;width:100%;max-height:160px;object-fit:contain;border-radius:8px;margin-bottom:0.5rem;">
+          <div id="prodImgPlaceholder" style="display:flex;flex-direction:column;align-items:center;gap:0.4rem;padding:1rem;color:var(--text-muted)">
+            <i data-lucide="image" style="width:32px;height:32px"></i>
+            <span style="font-size:0.85rem">Klik untuk muat naik gambar</span>
+          </div>
+          <input type="file" id="prodImageInput" accept="image/*" style="display:none" onchange="handleProductImageUpload(this)">
+        </div>
+        <button type="button" class="btn-ghost btn-xs" style="margin-top:0.4rem" onclick="clearProductImage()">🗑 Buang Gambar</button>
+      </div>
+
+      <div class="form-group">
+        <label>Nama Produk</label>
+        <input type="text" id="prodName" placeholder="cth: Bahulu Coklat">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem">
+        <div class="form-group">
+          <label>Bilangan Pcs / Bekas</label>
+          <input type="number" id="prodPcs" placeholder="cth: 40" min="1">
+        </div>
+        <div class="form-group">
+          <label>Harga (RM)</label>
+          <input type="number" id="prodPrice" placeholder="cth: 18.00" min="0" step="0.01">
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem">
+        <div class="form-group">
+          <label>Kategori</label>
+          <input type="text" id="prodCategory" placeholder="cth: coklat, pandan...">
+        </div>
+        <div class="form-group">
+          <label>Emoji (jika tiada gambar)</label>
+          <input type="text" id="prodEmoji" placeholder="🟡" maxlength="4" style="font-size:1.4rem;text-align:center">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('productModal')">Batal</button>
+      <button class="btn-gold" onclick="saveProduct()"><i data-lucide="save"></i> Simpan Produk</button>
+    </div>
+  </div>
+</div>
+
+<!-- Employee Modal -->
+<div class="modal-overlay" id="employeeModal" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="empModalTitle">Tambah Pekerja</h3>
+      <button class="modal-close" onclick="closeModal('employeeModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="empEditId">
+      <div class="form-group">
+        <label>Nama Pekerja</label>
+        <input type="text" id="empName" placeholder="Nama penuh">
+      </div>
+      <div class="form-group">
+        <label>Jawatan</label>
+        <select id="empRole">
+          <option value="cashier">Cashier</option>
+          <option value="manager">Manager</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('employeeModal')">Batal</button>
+      <button class="btn-gold" onclick="saveEmployee()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Sale Employee Modal -->
+<div class="modal-overlay" id="editSaleEmpModal" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Edit Nama Pekerja</h3>
+      <button class="modal-close" onclick="closeModal('editSaleEmpModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editSaleId">
+      <div class="form-group">
+        <label>Pilih Pekerja</label>
+        <select id="editEmpSelect" onchange="onEditEmpSelectChange()">
+          <option value="">-- Pilih Pekerja --</option>
+        </select>
+      </div>
+      <div class="form-group" id="editEmpManualRow" style="display:none">
+        <label>Nama Manual</label>
+        <input type="text" id="editEmpManual" placeholder="Taip nama pekerja...">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('editSaleEmpModal')">Batal</button>
+      <button class="btn-gold" onclick="saveEditSaleEmployee()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Harian Modal -->
+<div class="modal-overlay" id="modalHarianModal" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>💰 Modal Hari Ini</h3>
+      <button class="modal-close" onclick="closeModal('modalHarianModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <p style="color:var(--text-muted);margin-bottom:1rem;font-size:0.9rem">Rekod berapa ringgit modal (kos bahan, overhead, dll.) yang dikeluarkan pada <strong id="modalHarianDate"></strong>. Ini akan digunakan untuk kira Untung/Rugi Bersih dalam Laporan.</p>
+      <div class="form-group">
+        <label>Jumlah Modal (RM)</label>
+        <input type="number" id="modalHarianInput" placeholder="0.00" min="0" step="0.01">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal('modalHarianModal')">Batal</button>
+      <button class="btn-gold" onclick="saveModalHarian()"><i data-lucide="save"></i> Simpan Modal</button>
+    </div>
+  </div>
+</div>
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Login Screen Overlay -->
+<div class="pin-overlay" id="loginOverlay" style="display:none">
+  <div class="pin-modal" style="max-width:380px;width:100%">
+    <div class="pin-logo">
+      <svg viewBox="0 0 40 40" fill="none" width="52"><ellipse cx="20" cy="20" rx="16" ry="10" fill="#D4AF37"/><ellipse cx="20" cy="17" rx="12" ry="7" fill="#F0D060"/></svg>
+    </div>
+    <h3>Bahulu Asli Yong</h3>
+    <p style="margin-bottom:1.2rem;color:var(--text-muted);font-size:0.9rem">Pilih peranan untuk log masuk</p>
+    <div style="display:flex;gap:0.75rem;margin-bottom:1.2rem">
+      <button class="login-role-btn" data-role="manager" onclick="selectLoginRole('manager')"
+        style="flex:1;padding:0.9rem 0.5rem;border:2px solid var(--border);border-radius:10px;background:var(--surface);cursor:pointer;font-weight:600;font-size:0.95rem;color:var(--text);transition:all 0.2s">
+        👔 Manager
+      </button>
+      <button class="login-role-btn" data-role="cashier" onclick="selectLoginRole('cashier')"
+        style="flex:1;padding:0.9rem 0.5rem;border:2px solid var(--border);border-radius:10px;background:var(--surface);cursor:pointer;font-weight:600;font-size:0.95rem;color:var(--text);transition:all 0.2s">
+        🧾 Cashier
+      </button>
+    </div>
+    <div id="loginPasswordGroup" style="display:none;margin-bottom:0.75rem">
+      <input type="password" id="loginPassword" placeholder="Password" 
+        style="width:100%;padding:0.75rem 1rem;border:1.5px solid var(--border);border-radius:8px;font-size:1rem;background:var(--surface);color:var(--text);box-sizing:border-box"
+        onkeyup="if(event.key==='Enter')submitLogin()">
+    </div>
+    <button id="loginSubmitBtn" class="btn-gold" onclick="submitLogin()" style="display:none;width:100%;padding:0.85rem;font-size:1rem;border-radius:8px">
+      Log Masuk
+    </button>
+    <p class="pin-error" id="loginError" style="margin-top:0.75rem"></p>
+  </div>
+</div>
+
+<script src="supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
